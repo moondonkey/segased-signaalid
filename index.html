@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mixed signals / segased signaalid</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: #0a0a0a;
+            color: #e0e0e0;
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            min-height: 100vh;
+        }
+
+        header {
+            text-align: center;
+            padding: 3rem 1rem 2rem;
+        }
+
+        h1 {
+            font-size: 2.4rem;
+            font-weight: 300;
+            letter-spacing: 0.08em;
+            text-transform: lowercase;
+            margin-bottom: 1rem;
+        }
+
+        .authors {
+            font-size: 0.95rem;
+            color: #999;
+            letter-spacing: 0.05em;
+        }
+
+        .authors a {
+            color: #999;
+            text-decoration: none;
+            border-bottom: 1px solid #444;
+        }
+
+        .authors a:hover {
+            color: #fff;
+            border-color: #fff;
+        }
+
+        .gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 4px;
+            padding: 0 4px 4px;
+        }
+
+        .gallery-item {
+            position: relative;
+            cursor: pointer;
+            overflow: hidden;
+            aspect-ratio: 1;
+            background: #111;
+        }
+
+        .gallery-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            transition: transform 0.3s ease;
+        }
+
+        .gallery-item:hover img {
+            transform: scale(1.03);
+        }
+
+        .gallery-item .play-icon {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 50px;
+            height: 50px;
+            background: rgba(255,255,255,0.15);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            backdrop-filter: blur(4px);
+        }
+
+        .play-icon::after {
+            content: '';
+            display: block;
+            width: 0;
+            height: 0;
+            border-style: solid;
+            border-width: 10px 0 10px 18px;
+            border-color: transparent transparent transparent rgba(255,255,255,0.9);
+            margin-left: 3px;
+        }
+
+        /* Lightbox */
+        .lightbox {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.95);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+        }
+
+        .lightbox.active {
+            display: flex;
+        }
+
+        .lightbox-close {
+            position: absolute;
+            top: 1rem;
+            right: 1.5rem;
+            font-size: 2rem;
+            color: #fff;
+            cursor: pointer;
+            background: none;
+            border: none;
+            z-index: 1001;
+            line-height: 1;
+        }
+
+        .lightbox-content {
+            max-width: 90vw;
+            max-height: 90vh;
+        }
+
+        .lightbox-content img,
+        .lightbox-content video {
+            max-width: 90vw;
+            max-height: 85vh;
+            display: block;
+        }
+
+        .lightbox-nav {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 2.5rem;
+            color: #fff;
+            cursor: pointer;
+            background: none;
+            border: none;
+            padding: 1rem;
+            z-index: 1001;
+            user-select: none;
+        }
+
+        .lightbox-prev { left: 0.5rem; }
+        .lightbox-next { right: 0.5rem; }
+
+        .lightbox-nav:hover { color: #ccc; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>mixed signals / segased signaalid</h1>
+        <p class="authors">
+            Renzo van Steenbergen &amp; Kristjan Pütsep<br>
+            <a href="mailto:renzooh@gmail.com">renzooh@gmail.com</a>
+        </p>
+    </header>
+
+    <div class="gallery" id="gallery"></div>
+
+    <div class="lightbox" id="lightbox">
+        <button class="lightbox-close" id="lb-close">&times;</button>
+        <button class="lightbox-nav lightbox-prev" id="lb-prev">&#8249;</button>
+        <button class="lightbox-nav lightbox-next" id="lb-next">&#8250;</button>
+        <div class="lightbox-content" id="lb-content"></div>
+    </div>
+
+    <script>
+        const items = [
+            { type: 'image', src: 'IMG_5190.JPG' },
+            { type: 'video', src: 'IMG_3109.mp4', thumb: 'thumb_IMG_3109.jpg' },
+            { type: 'video', src: 'IMG_3110.mp4', thumb: 'thumb_IMG_3110.jpg' },
+            { type: 'video', src: 'IMG_5189.mp4', thumb: 'thumb_IMG_5189.jpg' },
+            { type: 'image', src: 'IMG_5221.JPG' },
+            { type: 'image', src: 'IMG_5222.JPG' },
+            { type: 'image', src: 'IMG_5223.JPG' },
+            { type: 'image', src: 'IMG_5224.JPG' },
+            { type: 'image', src: 'IMG_5225.JPG' },
+            { type: 'video', src: 'IMG_5198.mp4', thumb: 'thumb_IMG_5198.jpg' },
+            { type: 'video', src: 'IMG_5199.mp4', thumb: 'thumb_IMG_5199.jpg' },
+        ];
+
+        const gallery = document.getElementById('gallery');
+        const lightbox = document.getElementById('lightbox');
+        const lbContent = document.getElementById('lb-content');
+        let currentIndex = 0;
+
+        // Build gallery grid
+        items.forEach(function(item, i) {
+            const div = document.createElement('div');
+            div.className = 'gallery-item';
+            const img = document.createElement('img');
+            img.loading = 'lazy';
+
+            if (item.type === 'video') {
+                img.src = item.thumb;
+                img.alt = 'Video';
+                const play = document.createElement('div');
+                play.className = 'play-icon';
+                div.appendChild(play);
+            } else {
+                img.src = item.src;
+                img.alt = 'Photo';
+            }
+
+            div.appendChild(img);
+            div.addEventListener('click', function() { openLightbox(i); });
+            gallery.appendChild(div);
+        });
+
+        function openLightbox(index) {
+            currentIndex = index;
+            showItem();
+            lightbox.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeLightbox() {
+            lightbox.classList.remove('active');
+            document.body.style.overflow = '';
+            // Remove all children from lightbox content safely
+            while (lbContent.firstChild) {
+                lbContent.removeChild(lbContent.firstChild);
+            }
+        }
+
+        function showItem() {
+            // Clear existing content safely
+            while (lbContent.firstChild) {
+                lbContent.removeChild(lbContent.firstChild);
+            }
+            const item = items[currentIndex];
+            if (item.type === 'video') {
+                const video = document.createElement('video');
+                video.src = item.src;
+                video.controls = true;
+                video.autoplay = true;
+                video.playsInline = true;
+                lbContent.appendChild(video);
+            } else {
+                const img = document.createElement('img');
+                img.src = item.src;
+                img.alt = 'Photo';
+                lbContent.appendChild(img);
+            }
+        }
+
+        document.getElementById('lb-close').addEventListener('click', closeLightbox);
+        document.getElementById('lb-prev').addEventListener('click', function() {
+            currentIndex = (currentIndex - 1 + items.length) % items.length;
+            showItem();
+        });
+        document.getElementById('lb-next').addEventListener('click', function() {
+            currentIndex = (currentIndex + 1) % items.length;
+            showItem();
+        });
+
+        lightbox.addEventListener('click', function(e) {
+            if (e.target === lightbox) closeLightbox();
+        });
+
+        document.addEventListener('keydown', function(e) {
+            if (!lightbox.classList.contains('active')) return;
+            if (e.key === 'Escape') closeLightbox();
+            if (e.key === 'ArrowLeft') { currentIndex = (currentIndex - 1 + items.length) % items.length; showItem(); }
+            if (e.key === 'ArrowRight') { currentIndex = (currentIndex + 1) % items.length; showItem(); }
+        });
+    </script>
+</body>
+</html>
